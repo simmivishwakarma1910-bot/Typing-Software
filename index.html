@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Typing Speed Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+      * {
+        font-family: "Poppins", sans-serif;
+        box-sizing: border-box;
+      }
+
+      body {
+        background: radial-gradient(circle at top, #1c1f24, #0f2027);
+        display: flex;
+        gap: 40px;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        padding: 20px;
+        color: #fff;
+      }
+      
+      /* Main containers */
+      .container, .container2 {
+        background: rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(12px);
+        border-radius: 25px;
+        width: 720px;
+        height: 780px;
+        padding: 40px;
+        color: #fff;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.45);
+        text-align: center;
+        transition: 0.3s;
+      }
+
+      .container:hover, .container2:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 14px 35px rgba(0,0,0,0.55);
+      }
+
+      /* Heading */
+      h2 {
+        font-size: 40px;
+        font-weight: 700;
+        margin-bottom: 20px;
+        color: #00ffa2;
+        text-shadow: 0 0 15px #d61caa;
+      }
+
+      h3 {
+        font-size: 20px;
+        margin: 10px 0;
+        font-weight: 600;
+        color: red;
+        font-weight: bolder;
+      }
+
+      /* Highlight sentence box */
+      #highlightBox {
+        font-size: 28px;
+        margin: 20px auto;
+        padding: 15px 20px;
+        border-radius: 12px;
+        line-height: 1.6;
+        background: rgba(255,255,255,0.1);
+        width: 90%;
+      }
+
+      /* Input box */
+      #input {
+        width: 90%;
+        height: 110px;
+        margin-top: 25px;
+        border-radius: 15px;
+        border: none;
+        padding: 15px;
+        font-size: 18px;
+        background: rgba(255,255,255,0.2);
+        color: white;
+        backdrop-filter: blur(8px);
+        outline: none;
+        resize: none;
+        transition: 0.3s;
+      }
+
+      #input:focus {
+        background: rgba(255,255,255,0.28);
+        box-shadow: 0 0 10px #00ffe5;
+      }
+
+      /* Buttons */
+      button {
+        width: 180px;
+        padding: 14px;
+        margin: 15px;
+        font-size: 18px;
+        font-weight: 600;
+        border: none;
+        border-radius: 40px;
+        cursor: pointer;
+        color: white;
+        background: linear-gradient(45deg, #00b4ff, #00e5ff);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        transition: 0.3s;
+      }
+
+      button:hover {
+        transform: scale(1.08);
+        box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <h2>Typing Speed Test (1 Minute)</h2>
+
+      <h3 id="timer">Time Left: 60s</h3>
+      <h3 id="liveWpm">Live WPM: 0</h3>
+      <h3 id="highScore">High Score: 0 WPM</h3>
+
+      <p id="highlightBox"></p>
+
+      <textarea id="input" placeholder="Start typing here..."></textarea>
+
+      <h3 id="result"></h3>
+
+      <button id="reset">Reset Test</button>
+    </div>
+
+    <div class="container2">
+      <h2 style="font-size: 34px; color:#00eaff;">Performance Chart</h2>
+      <canvas id="typingChart" width="500" height="300"></canvas>
+    </div>
+
+    <script>
+      const sentences = [
+        "JavaScript makes web pages interactive.",
+        "Practice daily to improve typing speed.",
+        "Events help websites react to user actions.",
+        "Typing depends on focus rhythm and accuracy.",
+        "Small projects improve thinking and logic."
+      ];
+
+      let i = 0;
+      let timeLeft = 60;
+      let timer = null;
+      let started = false;
+      let totalTyped = "";
+      let timeLabels = [];
+      let wpmData = [];
+      let accuracyData = [];
+
+      const box = document.getElementById("highlightBox");
+      const input = document.getElementById("input");
+      const timerEl = document.getElementById("timer");
+      const liveWpm = document.getElementById("liveWpm");
+      const result = document.getElementById("result");
+      const highScoreEl = document.getElementById("highScore");
+
+      // High score load
+      let highScore = localStorage.getItem("typingHighScore") || 0;
+      highScoreEl.textContent = `High Score: ${highScore} WPM`;
+
+      // Chart
+      const ctx = document.getElementById("typingChart").getContext("2d");
+
+      const typingChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: timeLabels,
+          datasets: [
+            {
+              label: "WPM",
+              data: wpmData,
+              borderColor: "#00bfff",
+              borderWidth: 3,
+              tension: 0.3
+            },
+            {
+              label: "Accuracy",
+              data: accuracyData,
+              borderColor: "#ff4081",
+              borderWidth: 3,
+              tension: 0.3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y1: { type: "linear", position: "left", min: 0, max: 120 },
+            y2: { type: "linear", position: "right", min: 0, max: 100 }
+          }
+        }
+      });
+
+      // Load first sentence
+      let sentence = sentences[i];
+      renderSentence();
+
+      // Highlight logic
+      function renderSentence() {
+        let typed = input.value;
+        let html = "";
+
+        for (let j = 0; j < sentence.length; j++) {
+          if (!typed[j]) html += `<span>${sentence[j]}</span>`;
+          else if (typed[j] === sentence[j])
+            html += `<span style="background:lightgreen">${sentence[j]}</span>`;
+          else html += `<span style="background:pink">${sentence[j]}</span>`;
+        }
+
+        box.innerHTML = html;
+      }
+
+      // Timer
+      function startTimer() {
+        timer = setInterval(() => {
+          timeLeft--;
+          timerEl.textContent = `Time Left: ${timeLeft}s`;
+          updateChart();
+          if (timeLeft <= 0) endTest();
+        }, 1000);
+      }
+
+      // Accuracy calculator
+      function calcAccuracy(typed, original) {
+        let correct = 0;
+        let len = Math.min(typed.length, original.length);
+        for (let k = 0; k < len; k++) {
+          if (typed[k] === original[k]) correct++;
+        }
+        return Math.round((correct / original.length) * 100);
+      }
+
+      // Input event
+      input.addEventListener("input", () => {
+        if (!started) {
+          started = true;
+          startTimer();
+        }
+
+        renderSentence();
+        updateLiveWpm();
+
+        if (input.value.length >= sentence.length) {
+          totalTyped += " " + input.value;
+          nextSentence();
+        }
+      });
+
+      function updateLiveWpm() {
+        let words = totalTyped.trim().split(/\s+/)
+          .concat(input.value.trim().split(/\s+/));
+        
+        let spent = 60 - timeLeft;
+        let wpm = spent > 0 ? Math.round((words.length / spent) * 60) : 0;
+
+        liveWpm.textContent = `Live WPM: ${wpm}`;
+        return wpm;
+      }
+
+      function nextSentence() {
+        i = (i + 1) % sentences.length;
+        sentence = sentences[i];
+        input.value = "";
+        renderSentence();
+      }
+
+      function updateChart() {
+        let spent = 60 - timeLeft;
+        let liveWpmValue = updateLiveWpm();
+        let accuracyValue = calcAccuracy(totalTyped + " " + input.value, sentences.join(" "));
+
+        timeLabels.push(spent);
+        wpmData.push(liveWpmValue);
+        accuracyData.push(accuracyValue);
+
+        typingChart.update();
+      }
+
+      // End test
+      function endTest() {
+        clearInterval(timer);
+        input.disabled = true;
+
+        totalTyped += " " + input.value;
+
+        const wordsTyped = totalTyped.trim().split(/\s+/).length;
+        let accuracy = calcAccuracy(totalTyped.trim(), sentences.join(" "));
+
+        if (wordsTyped > highScore) {
+          highScore = wordsTyped;
+          localStorage.setItem("typingHighScore", highScore);
+          highScoreEl.textContent = `High Score: ${highScore} WPM`;
+        }
+
+        result.innerHTML = `
+          ✔ <b>Test Finished!</b><br>
+          Words Typed: <b>${wordsTyped}</b><br>
+          Final WPM: <b>${wordsTyped}</b><br>
+          Accuracy: <b>${accuracy}%</b>
+        `;
+      }
+
+      // Reset
+      document.getElementById("reset").addEventListener("click", () => {
+        clearInterval(timer);
+        started = false;
+        timeLeft = 60;
+        totalTyped = "";
+        i = 0;
+        sentence = sentences[i];
+        input.disabled = false;
+        input.value = "";
+        result.textContent = "";
+        timerEl.textContent = "Time Left: 60s";
+        liveWpm.textContent = "Live WPM: 0";
+        renderSentence();
+
+        timeLabels.length = 0;
+        wpmData.length = 0;
+        accuracyData.length = 0;
+        typingChart.update();
+      });
+    </script>
+  </body>
+</html>
